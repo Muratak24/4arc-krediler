@@ -1,10 +1,98 @@
 ﻿@page
 @model IndexModel
+@using System.Globalization
 @{
-    ViewData["Title"] = "Home page";
+    ViewData["Title"] = "Script Üret";
+    CultureInfo tr = CultureInfo.GetCultureInfo("tr-TR");
 }
 
-<div class="text-center">
-    <h1 class="display-4">Welcome</h1>
-    <p>Learn about <a href="https://learn.microsoft.com/aspnet/core">building Web apps with ASP.NET Core</a>.</p>
-</div>
+<form method="post" enctype="multipart/form-data" id="script-form" data-max-bytes="@Model.MaxFileSizeBytes" data-max-mb="@Model.MaxFileSizeMb">
+    <div class="card shadow-sm mb-4">
+        <div class="card-body">
+            <div class="d-flex justify-content-between align-items-start flex-wrap gap-2 mb-2">
+                <h2 class="h5 mb-0">Ödeme Planı Excel'i</h2>
+                <a class="btn btn-sm btn-outline-secondary" asp-page-handler="Sample">Örnek Excel'i İndir</a>
+            </div>
+            <p class="text-muted small">
+                B1 şube kodu, B2 referans no, B3 müşteri no; 6. satır başlık, 7. satırdan itibaren taksitler.
+                Kolonların nasıl doldurulacağı örnek Excel'in Açıklamalar sayfasında. Hiçbir kayıt yapılmaz.
+            </p>
+            <label for="ExcelFile" class="form-label">Excel dosyası (.xlsx, en fazla @Model.MaxFileSizeMb MB)</label>
+            <input class="form-control" type="file" id="ExcelFile" name="ExcelFile"
+                   accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" required />
+
+            <hr class="my-4" />
+
+            <h2 class="h5">Script</h2>
+            <p class="text-muted small">
+                Kullanıcı kodu BATCH_ + talep no olur. Script transaction içinde çalışır; kredi bulunamazsa hiçbir değişiklik yapmadan durur.
+            </p>
+            <div class="row g-3 align-items-end">
+                <div class="col-sm-6 col-md-4">
+                    <label for="RequestNo" class="form-label">Talep No</label>
+                    <input class="form-control" type="text" id="RequestNo" name="RequestNo" value="@Model.RequestNo"
+                           placeholder="Örn. AB-1234567" maxlength="20" autocomplete="off" required />
+                </div>
+                <div class="col-auto">
+                    <button type="submit" class="btn btn-primary" id="generate-button">Script Üret</button>
+                </div>
+            </div>
+
+            <div class="alert alert-danger mt-3 mb-0 @(Model.ErrorMessage is null ? "d-none" : "")" id="error-box" role="alert"
+                 style="white-space: pre-line">@Model.ErrorMessage</div>
+        </div>
+    </div>
+</form>
+
+@if (Model.Preview is not null && Model.Script is not null)
+{
+    PaymentPlanScript.Services.PaymentPlanScriptPreview preview = Model.Preview;
+
+    <div class="card shadow-sm mb-4">
+        <div class="card-body">
+            <h2 class="h5">Ödeme Planı</h2>
+            <dl class="row mb-0 small">
+                <dt class="col-sm-3 col-lg-2">Şube Kodu</dt>
+                <dd class="col-sm-9 col-lg-10">@preview.BranchCode</dd>
+                <dt class="col-sm-3 col-lg-2">Referans No</dt>
+                <dd class="col-sm-9 col-lg-10">@preview.ReferenceNo</dd>
+                <dt class="col-sm-3 col-lg-2">Müşteri No</dt>
+                <dd class="col-sm-9 col-lg-10">@(preview.CustomerNo?.ToString(CultureInfo.InvariantCulture) ?? "—")</dd>
+                <dt class="col-sm-3 col-lg-2">Taksit Sayısı</dt>
+                <dd class="col-sm-9 col-lg-10">@preview.Rows.Count</dd>
+                <dt class="col-sm-3 col-lg-2">Toplam Faiz</dt>
+                <dd class="col-sm-9 col-lg-10">@preview.TotalInterest.ToString("N2", tr)</dd>
+            </dl>
+
+            @if (preview.Warnings.Count > 0)
+            {
+                <div class="alert alert-warning mt-3 mb-0">
+                    <strong>@preview.Warnings.Count uyarı — script üretimini durdurmaz, Excel'deki değerler aynen yazılır</strong>
+                    <ul class="mb-0 mt-2">
+                        @foreach (string warning in preview.Warnings)
+                        {
+                            <li>@warning</li>
+                        }
+                    </ul>
+                </div>
+            }
+        </div>
+    </div>
+
+    <div class="card shadow-sm" id="script-card" data-script="@Model.ScriptBase64" data-file-name="@Model.ScriptFileName">
+        <div class="card-body">
+            <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-2">
+                <h2 class="h5 mb-0">Üretilen Script <span class="text-muted small fw-normal">@Model.ScriptFileName</span></h2>
+                <div class="d-flex gap-2">
+                    <button type="button" class="btn btn-sm btn-outline-primary" id="copy-button">Kopyala</button>
+                    <button type="button" class="btn btn-sm btn-primary" id="download-button">.sql olarak indir</button>
+                </div>
+            </div>
+            <pre class="script-output border rounded bg-white p-3 mb-0"><code>@Model.Script</code></pre>
+        </div>
+    </div>
+}
+
+@section Scripts {
+    <script src="~/js/site.js" asp-append-version="true"></script>
+}

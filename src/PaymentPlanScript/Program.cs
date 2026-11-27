@@ -32,10 +32,13 @@ if (!app.Environment.IsDevelopment())
     app.UseExceptionHandler("/Error");
 }
 
-app.UseStatusCodePagesWithReExecute("/StatusCode", "?code={0}");
 app.UseStaticFiles();
-app.UseRouting();
+
+// Durum sayfası kimlik doğrulamadan SONRA: yeniden çalıştırma Negotiate el sıkışmasını tekrar başlatmasın
+// ("incomplete authentication context"). El sıkışmanın kendi 401'leri buraya hiç uğramaz.
 app.UseAuthentication();
+app.UseStatusCodePagesWithReExecute("/StatusCode", "?code={0}");
+app.UseRouting();
 app.UseAuthorization();
 app.MapRazorPages();
 
