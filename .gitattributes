@@ -4,3 +4,6 @@
 *.tpl -text
 *.sql -text
 *.xlsx binary
+
+# Windows PowerShell 5.1 için: CRLF ve (dosyanın kendisinde) UTF-8 BOM.
+*.ps1 text eol=crlf
