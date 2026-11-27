@@ -21,6 +21,8 @@ builder.Services.AddAuthorization(options =>
 builder.Services.Configure<FormOptions>(options => options.MultipartBodyLengthLimit = PaymentPlanScriptOptions.RequestBodyLimitBytes);
 builder.WebHost.ConfigureKestrel(options => options.Limits.MaxRequestBodySize = PaymentPlanScriptOptions.RequestBodyLimitBytes);
 
+builder.Services.AddSingleton(TimeProvider.System);
+builder.Services.AddSingleton<PaymentPlanScriptService>();
 builder.Services.AddRazorPages();
 
 WebApplication app = builder.Build();
