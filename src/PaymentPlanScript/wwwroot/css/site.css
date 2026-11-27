@@ -1,0 +1,6 @@
+.script-output {
+  max-height: 28rem;
+  overflow: auto;
+  white-space: pre;
+  font-size: 0.8rem;
+}

@@ -1,0 +1,6 @@
+* text=auto
+
+# Script şablonu ve referans çıktılar bayt bayt korunur (CRLF satır sonları script'in parçası).
+*.tpl -text
+*.sql -text
+*.xlsx binary

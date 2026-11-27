@@ -1,0 +1,10 @@
+@page
+@model StatusCodeModel
+@{
+    ViewData["Title"] = Model.Title;
+}
+
+<div class="alert alert-warning">
+    <h1 class="h5">@Model.Title</h1>
+    <p class="mb-0">@Model.Message</p>
+</div>
