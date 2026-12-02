@@ -1,22 +1,15 @@
 using Microsoft.AspNetCore.Authentication.Negotiate;
-using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Http.Features;
-using PaymentPlanScript.Auth;
 using PaymentPlanScript.Services;
 
 WebApplicationBuilder builder = WebApplication.CreateBuilder(args);
 
 builder.Services.Configure<PaymentPlanScriptOptions>(builder.Configuration.GetSection(PaymentPlanScriptOptions.SectionName));
 
+// Giriş zorunlu değil: herkes anonim açabilir. IIS'te Windows Authentication açıksa kullanıcı adı yine okunur
+// (sağ üstte ve script başlığında görünür); kapalıysa başlığa "(bilinmiyor)" yazılır.
 builder.Services.AddAuthentication(NegotiateDefaults.AuthenticationScheme).AddNegotiate();
-builder.Services.AddSingleton<IAuthorizationHandler, AllowedUsersHandler>();
-builder.Services.AddAuthorization(options =>
-{
-    options.FallbackPolicy = new AuthorizationPolicyBuilder()
-        .RequireAuthenticatedUser()
-        .AddRequirements(new AllowedUsersRequirement())
-        .Build();
-});
+builder.Services.AddAuthorization();
 
 builder.Services.Configure<FormOptions>(options => options.MultipartBodyLengthLimit = PaymentPlanScriptOptions.RequestBodyLimitBytes);
 builder.WebHost.ConfigureKestrel(options => options.Limits.MaxRequestBodySize = PaymentPlanScriptOptions.RequestBodyLimitBytes);

@@ -9,12 +9,15 @@ aynı talep no için ürettiği script Retina'nınkiyle karakter karakter aynıd
 - Üretilen script tek transaction içinde çalışır. Kredi (şube kodu + referans no) bulunamazsa hiçbir değişiklik
   yapmadan hata verip durur. Hata olursa her şey geri alınır.
 - Script'teki kullanıcı kodu `BATCH_` + talep no olur (örn. `BATCH_AB-1234567`).
-- Script'in başına, üreten Windows kullanıcısı ve tarih yorum satırı olarak eklenir:
+- Script'in başına, üreten kullanıcı ve tarih yorum satırı olarak eklenir:
 
   ```sql
   -- Üreten: DOMAIN\kullanici
   -- Tarih: 2026-11-27 14:30:00
   ```
+
+  Uygulama giriş istemez. Kullanıcı adı yalnız IIS'te Windows Authentication açıksa bilinir; kapalıysa
+  `-- Üreten: (bilinmiyor)` yazılır.
 
 ## Kullanım
 
@@ -82,8 +85,7 @@ Gerekenler: Windows, [.NET 8 SDK](https://dotnet.microsoft.com/download/dotnet/8
 dotnet run --project src/PaymentPlanScript
 ```
 
-Uygulama http://localhost:5208 adresinde açılır. Windows oturumunuzla otomatik girilir (tarayıcı kullanıcı adı ve
-parola isterse Windows hesabınızınkini girin).
+Uygulama http://localhost:5208 adresinde açılır; giriş istemez.
 
 Testler:
 
@@ -96,28 +98,20 @@ dotnet test
 referans eklemek için Retina'daki ekrana Excel'i yükleyip script'i indirin ve iki dosyayı bu adlarla oraya koyun.
 **Gerçek müşteri verisi içeren dosya repoya konmaz.**
 
-## Erişim kısıtlama
+## Erişim
 
-Anonim erişim yoktur; herkes Windows hesabıyla girer. Yalnız belirli kişilerin girmesi için sunucudaki yayın
-klasöründe `appsettings.Production.json` oluşturun:
+Uygulama giriş istemez; adrese ulaşabilen herkes açabilir. Erişimi ağ düzeyinde (güvenlik duvarı kuralı) sınırlayın.
 
-```json
-{
-  "PaymentPlanScript": {
-    "AllowedUsers": [ "DOMAIN\\ahmet.yilmaz", "DOMAIN\\ayse.kaya" ]
-  }
-}
-```
-
-Liste boşsa (varsayılan) domain'deki herkes girer. Doluysa yalnız listedekiler girer (büyük/küçük harf duyarsız),
-diğerleri "Yetkiniz yok" sayfası görür. Bu dosya projede olmadığı için `deploy.ps1` onu ezmez.
+`appsettings.json`'daki `AllowedUsers` listesi şu an **uygulanmaz** (giriş zorunluluğu kaldırıldı).
 `appsettings.json`'u sunucuda değiştirmeyin; her güncellemede üzerine yazılır.
 
 ## IIS kurulumu
 
 Aşağıdaki komutlar **yönetici** PowerShell'inde çalıştırılır.
 
-### 1. IIS ve Windows Authentication
+### 1. IIS
+
+(Windows Authentication özelliği isteğe bağlıdır; yalnız script başlığında kullanıcı adı görünsün isteniyorsa gerekir.)
 
 Windows Server:
 
@@ -165,15 +159,17 @@ New-Website -Name "PaymentPlanScript" -Port 8080 -PhysicalPath "C:\inetpub\Payme
 IIS Yöneticisi'nden yapmak için: **Uygulama Havuzları → Ekle**, ".NET CLR sürümü" = **Yönetilen Kod Yok**;
 **Siteler → Web Sitesi Ekle**, bağlantı noktası 8080, fiziksel yol `C:\inetpub\PaymentPlanScript`.
 
-### 5. Kimlik doğrulama: Anonymous kapalı, Windows açık
+### 5. Kimlik doğrulama: Anonymous açık
 
 ```powershell
-Set-WebConfigurationProperty -PSPath IIS:\ -Location "PaymentPlanScript" -Filter "system.webServer/security/authentication/anonymousAuthentication" -Name enabled -Value $false
-Set-WebConfigurationProperty -PSPath IIS:\ -Location "PaymentPlanScript" -Filter "system.webServer/security/authentication/windowsAuthentication" -Name enabled -Value $true
+Set-WebConfigurationProperty -PSPath IIS:\ -Location "PaymentPlanScript" -Filter "system.webServer/security/authentication/anonymousAuthentication" -Name enabled -Value $true
+Set-WebConfigurationProperty -PSPath IIS:\ -Location "PaymentPlanScript" -Filter "system.webServer/security/authentication/windowsAuthentication" -Name enabled -Value $false
 ```
 
-IIS Yöneticisi'nde: site → **Kimlik Doğrulama** → *Anonim Kimlik Doğrulaması* **Devre Dışı**,
-*Windows Kimlik Doğrulaması* **Etkin**. (Bu ayarlar sunucu düzeyinde kilitli olduğu için `web.config`'e konmadı.)
+IIS Yöneticisi'nde: site → **Kimlik Doğrulama** → *Anonim Kimlik Doğrulaması* **Etkin**,
+*Windows Kimlik Doğrulaması* **Devre Dışı**. (Bu ayarlar sunucu düzeyinde kilitli olduğu için `web.config`'e konmadı.)
+Script başlığında kullanıcı adı görünsün isterseniz *Windows Kimlik Doğrulaması*'nı da **Etkin** yapabilirsiniz;
+anonim erişim yine açık kalır.
 
 ### 6. Güvenlik duvarı
 
@@ -184,9 +180,6 @@ New-NetFirewallRule -DisplayName "PaymentPlanScript (TCP 8080)" -Direction Inbou
 ### 7. Erişim
 
 Ağdaki bilgisayarlardan: **http://MAKINE-ADI:8080**
-
-Tarayıcı parola sorarsa siteyi yerel intranet bölgesine ekleyin (Internet Seçenekleri → Güvenlik → Yerel intranet →
-Siteler); Edge ve Chrome bu ayarı kullanır ve Windows oturumuyla sormadan girer.
 
 ## Güncelleme
 
@@ -208,8 +201,7 @@ da `app_offline.htm` silinir ve script hata koduyla biter.
 |---|---|
 | HTTP 500.19 | Hosting Bundle kurulu değil ya da IIS'ten önce kuruldu; yeniden kurun |
 | HTTP 500.30 / 500.31 | .NET 8 çalışma zamanı yok; Hosting Bundle'ı kurun |
-| Sürekli parola soruyor | Site intranet bölgesinde değil (yukarıya bakın) ya da Windows Authentication kapalı |
-| "Yetkiniz yok" | Kullanıcı `AllowedUsers` listesinde değil |
+| HTTP 401 / parola soruyor | IIS'te *Anonim Kimlik Doğrulaması* kapalı; açın (5. adım) |
 | Ayrıntılı hata logu | `web.config`'te `stdoutLogEnabled="true"` yapın, yayın klasöründe `logs` klasörü açın |
 
 ## Proje yapısı
