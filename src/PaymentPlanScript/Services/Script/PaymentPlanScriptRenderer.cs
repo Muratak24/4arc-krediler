@@ -15,7 +15,7 @@ internal static class PaymentPlanScriptRenderer
 {
     private const string ResourceName = "PaymentPlanScript.Templates.payment-plan-script.sql.tpl";
 
-    private static readonly Lazy<string> TemplateBody = new(LoadTemplate);
+    private static readonly Lazy<string> TemplateBody = new(() => LoadTemplate(ResourceName));
     private static readonly Lazy<List<Node>> CompiledTemplate = new(() => Parse(Tokenize(TemplateBody.Value)));
 
     public static string Template => TemplateBody.Value;
@@ -35,10 +35,16 @@ internal static class PaymentPlanScriptRenderer
         return output.ToString();
     }
 
-    private static string LoadTemplate()
+    // Gömülü başka bir şablonu (örn. KMH faiz oranı script'i) aynı motorla işler.
+    internal static string RenderResource(string resourceName, IReadOnlyDictionary<string, object?> model)
     {
-        using Stream stream = typeof(PaymentPlanScriptRenderer).Assembly.GetManifestResourceStream(ResourceName)
-            ?? throw new InvalidOperationException($"Gömülü şablon bulunamadı: {ResourceName}");
+        return Render(LoadTemplate(resourceName), model);
+    }
+
+    internal static string LoadTemplate(string resourceName)
+    {
+        using Stream stream = typeof(PaymentPlanScriptRenderer).Assembly.GetManifestResourceStream(resourceName)
+            ?? throw new InvalidOperationException($"Gömülü şablon bulunamadı: {resourceName}");
         using StreamReader reader = new(stream, new UTF8Encoding(false), detectEncodingFromByteOrderMarks: false);
         return reader.ReadToEnd();
     }

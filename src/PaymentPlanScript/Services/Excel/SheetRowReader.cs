@@ -16,6 +16,9 @@ internal sealed class SheetRowReader(XmlReader xml)
 
     public int RowNumber { get; private set; }
 
+    // Satır Excel'de gizli mi (filtre ya da elle gizleme). Ödeme planı okuyucusu kullanmaz; KMH okuyucusu uyarır.
+    public bool Hidden { get; private set; }
+
     public IReadOnlyList<SheetCell> Cells => _cells;
 
     public bool MoveNext()
@@ -44,6 +47,7 @@ internal sealed class SheetRowReader(XmlReader xml)
             ? parsed
             : _previousRow + 1;
         _previousRow = RowNumber;
+        Hidden = xml.GetAttribute("hidden") is "1" or "true";
         _cells.Clear();
 
         if (xml.IsEmptyElement)

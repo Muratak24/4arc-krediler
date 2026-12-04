@@ -1,6 +1,5 @@
 using System.Globalization;
 using System.Text;
-using System.Text.RegularExpressions;
 using Microsoft.Extensions.Options;
 using PaymentPlanScript.Services.Excel;
 using PaymentPlanScript.Services.Script;
@@ -59,18 +58,19 @@ public sealed record PaymentPlanUpload(string FileName, long Length, Func<Stream
 // Retina loan-api Services/PaymentPlanScriptService.cs'in taşınmış hâli. Hesap, uyarı ve script modeli
 // birebir aynıdır; yalnız IDms çağrıları (ExtractFileRows, GenerateTempDocument) yerel okuyucu/işleyiciye
 // bağlandı ve dosya kontrolleri (.xlsx, boyut) eklendi.
-public sealed partial class PaymentPlanScriptService(IOptions<PaymentPlanScriptOptions> options)
+public sealed class PaymentPlanScriptService(IOptions<PaymentPlanScriptOptions> options)
 {
     public static readonly UTF8Encoding ScriptEncoding = new(encoderShouldEmitUTF8Identifier: false);
 
+    private const string CodePrefix = "PAYMENT_PLAN_SCRIPT";
     private const int MaxListedErrors = 10;
     private const decimal InterestTolerance = 0.01m;
 
     public PaymentPlanScriptPreview Read(PaymentPlanUpload? file)
     {
-        PaymentPlanUpload source = ValidFile(file);
+        PaymentPlanUpload source = ScriptInputs.ValidFile(file, options.Value, CodePrefix);
         PaymentPlanExcelResult extracted;
-        using (Stream content = OpenSeekable(source))
+        using (Stream content = ScriptInputs.OpenSeekable(source))
         {
             extracted = PaymentPlanExcelReader.Read(content);
         }
@@ -104,7 +104,7 @@ public sealed partial class PaymentPlanScriptService(IOptions<PaymentPlanScriptO
 
     public PaymentPlanScriptResult CreateScript(PaymentPlanUpload? file, string? requestNo)
     {
-        string ticket = ValidRequestNo(requestNo);
+        string ticket = ScriptInputs.ValidRequestNo(requestNo, CodePrefix);
         PaymentPlanScriptPreview preview = Read(file);
 
         string fileName = string.Format(
@@ -288,18 +288,6 @@ public sealed partial class PaymentPlanScriptService(IOptions<PaymentPlanScriptO
         return value ? "E" : "H";
     }
 
-    private static string ValidRequestNo(string? requestNo)
-    {
-        string ticket = (requestNo ?? string.Empty).Trim();
-        if (!RequestNoPattern().IsMatch(ticket))
-        {
-            throw new PaymentPlanValidationException(
-                "Talep no yalnız harf, rakam ve tire içerebilir (en fazla 20 karakter).", "PAYMENT_PLAN_SCRIPT_REQUEST_NO_INVALID");
-        }
-
-        return ticket;
-    }
-
     private static void EnsureUniqueSeqNo(List<PaymentPlanScriptRow> rows)
     {
         List<int> duplicates = [.. rows.GroupBy(r => r.SeqNo).Where(g => g.Count() > 1).Select(g => g.Key)];
@@ -332,60 +320,4 @@ public sealed partial class PaymentPlanScriptService(IOptions<PaymentPlanScriptO
         string field = string.IsNullOrWhiteSpace(error.FieldCode) ? string.Empty : $" ({error.FieldCode})";
         return string.Format(CultureInfo.InvariantCulture, "Satır {0}{1}: {2}", error.RowNumber, field, error.Message);
     }
-
-    private PaymentPlanUpload ValidFile(PaymentPlanUpload? file)
-    {
-        if (file is null || string.IsNullOrWhiteSpace(file.FileName))
-        {
-            throw new PaymentPlanValidationException("Tek bir Excel dosyası eklenmelidir.", "PAYMENT_PLAN_SCRIPT_FILE_REQUIRED");
-        }
-
-        string extension = Path.GetExtension(file.FileName).ToLowerInvariant();
-        if (extension == ".xls")
-        {
-            throw new PaymentPlanValidationException(
-                "Eski .xls biçimi desteklenmez; dosyayı Excel'de .xlsx olarak kaydedip tekrar yükleyin.", "PAYMENT_PLAN_SCRIPT_FILE_TYPE");
-        }
-
-        if (extension != ".xlsx")
-        {
-            throw new PaymentPlanValidationException(
-                "Yalnız .xlsx uzantılı Excel dosyası yüklenebilir.", "PAYMENT_PLAN_SCRIPT_FILE_TYPE");
-        }
-
-        if (file.Length == 0)
-        {
-            throw new PaymentPlanValidationException("Yüklenen dosya boş.", "PAYMENT_PLAN_SCRIPT_FILE_EMPTY");
-        }
-
-        PaymentPlanScriptOptions settings = options.Value;
-        if (file.Length > settings.MaxFileSizeBytes)
-        {
-            throw new PaymentPlanValidationException(
-                $"Dosya en fazla {settings.MaxFileSizeMb} MB olabilir.", "PAYMENT_PLAN_SCRIPT_FILE_TOO_LARGE");
-        }
-
-        return file;
-    }
-
-    private static Stream OpenSeekable(PaymentPlanUpload file)
-    {
-        Stream stream = file.OpenRead();
-        if (stream.CanSeek)
-        {
-            return stream;
-        }
-
-        MemoryStream copy = new();
-        using (stream)
-        {
-            stream.CopyTo(copy);
-        }
-
-        copy.Position = 0;
-        return copy;
-    }
-
-    [GeneratedRegex("^[A-Za-z0-9-]{1,20}$")]
-    private static partial Regex RequestNoPattern();
 }

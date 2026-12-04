@@ -1,8 +1,15 @@
-# Ödeme Planı Script'i
+# İş Çalıştırma Script'leri
 
-Ödeme planı Excel'inden, kredinin taksit planını yeniden yazan SQL script'i üreten küçük bir web uygulaması.
-Retina'daki **Kredi → Ödeme Planı Script'i** ekranının (`/loan/payment-plan-script`) bağımsız hâlidir. Aynı Excel ve
-aynı talep no için ürettiği script Retina'nınkiyle karakter karakter aynıdır.
+Tekrar eden iş çalıştırma paketlerini Excel'den SQL script'i olarak üreten küçük bir web uygulaması. Ekran sekmelere
+ayrılır:
+
+| Sekme | Script | Girdi |
+|---|---|---|
+| **Krediler** | Ödeme Planı: kredinin taksit planını yeniden yazar | Ödeme planı Excel'i (aşağıda) |
+| **YTS** | KMH Faiz Oranı Değişikliği: KMH hesaplarının borç faiz oranını değiştirir | İş biriminin hesap listesi ([aşağıda](#yts--kmh-faiz-oranı-değişikliği)) |
+
+Ödeme planı, Retina'daki **Kredi → Ödeme Planı Script'i** ekranının (`/loan/payment-plan-script`) bağımsız hâlidir.
+Aynı Excel ve aynı talep no için ürettiği script Retina'nınkiyle karakter karakter aynıdır.
 
 - Uygulama **hiçbir veritabanına bağlanmaz**, hiçbir kayıt yapmaz. Yalnız metin üretir; script'i çalıştırmak
   kullanıcının işidir.
@@ -76,6 +83,34 @@ Taksit kolonları (zorunlular **kalın**):
 
 Tutarlar iki haneye yuvarlanır (yarım yukarı). Sayılar Excel sayısı ya da metin olabilir (`1.234,56` ve `1,234.56`
 ikisi de okunur). Evet/Hayır yerine `E`/`H`, `1`/`0`, `true`/`false` da kabul edilir.
+
+## YTS → KMH Faiz Oranı Değişikliği
+
+İş biriminin gönderdiği hesap listesinden script üretir. Script'in
+gövdesi prod'da daha önce elle çalıştırılan KMH faiz düzeltme iş çalıştırma script'inin aynısıdır:
+
+1. `@LIST` tablosuna hesaplar ve yeni oranlar yazılır (1000 satırda bir yeni `INSERT`; SQL Server sınırı).
+2. `COR.ACCOUNT_HISTORY`'ye `AMENDMENT_TYPE = 'F'` tarihçesi (eski oran → yeni oran); UPDATE'lerden **önce** yazılır.
+3. `COR.ACCOUNT.DEBIT_INTEREST_RATE` ve `COR.ACCOUNT_DETAIL.DEBIT_INTEREST_RATE_IRR` yeni orana güncellenir.
+
+Prod script'ine göre eklenenler: listedeki bir hesap `COR.ACCOUNT` ya da `COR.ACCOUNT_DETAIL`'da yoksa script hiçbir
+değişiklik yapmadan durur; her adımda etkilenen satır sayısı hesap sayısıyla karşılaştırılır, tutmazsa her şey geri
+alınır; tüm adımlar tek transaction'dadır. Kullanıcı kodu her yerde `BATCH_` + talep no olur.
+
+Excel formatı (yalnız ilk sayfa okunur):
+
+| Hücre / kolon | İçerik |
+|---|---|
+| 1. satır | Başlık. A1 `ŞUBE`, B1 `HESAP NO`, C1 `EK NO`, E1 `FAİZ ORANI` olmalı (büyük/küçük harf, boşluk, Türkçe karakter farkı önemsiz); kolonlar kaymışsa dosya reddedilir |
+| 2. satırdan itibaren | Her satır bir hesap; **ilk boş satırda okuma biter** |
+| **A** | Şube kodu |
+| **B** | Hesap no |
+| **C** | Ek no |
+| D, F ve sonrası | Okunmaz (limit, müşteri adı, ürün…) |
+| **E** | Yeni yıllık faiz oranı, yüzde olarak (41.88); iki haneye yuvarlanır |
+
+Hatalar (boş/okunamayan değer, 0 ya da negatif oran, aynı hesap iki kez) durdurur. Uyarılar (Excel'de gizli/filtrelenmiş
+satır script'e girdi, oran iki haneden fazla ondalıklı, oran %100'ün üstünde) durdurmaz.
 
 ## Lokalde çalıştırma
 
@@ -208,11 +243,16 @@ da `app_offline.htm` silinir ve script hata koduyla biter.
 
 ```
 src/PaymentPlanScript/            .NET 8 Razor Pages uygulaması
-  Pages/Index.cshtml              ekran
+  Pages/Index.cshtml              Krediler sekmesi (ödeme planı)
+  Pages/Yts.cshtml                YTS sekmesi (KMH faiz oranı değişikliği)
+  Pages/Shared/_ScriptTabs.cshtml sekmeler
   Services/PaymentPlanScriptService.cs    Retina'daki servisin taşınmış hâli (hesap, uyarı, script modeli)
+  Services/Kmh/                   KMH listesi okuma, doğrulama, örnek Excel, script modeli
+  Services/ScriptInputs.cs        ortak dosya ve talep no kontrolleri
   Services/Excel/                 Excel okuma (DocumentFormat.OpenXml; Retina'nın veri ayıklama kuralları)
-  Services/Script/                script şablonunun işlenmesi
-  Templates/payment-plan-script.sql.tpl   script şablonu (Retina'dakinin bayt bayt aynısı, CRLF)
+  Services/Script/                script şablonlarının işlenmesi
+  Templates/payment-plan-script.sql.tpl   ödeme planı şablonu (Retina'dakinin bayt bayt aynısı, CRLF)
+  Templates/kmh-interest-rate-script.sql.tpl   KMH faiz oranı şablonu (CRLF)
   web.config                      IIS (in-process, Windows auth token)
 tests/PaymentPlanScript.Tests/    xUnit testleri
 deploy.ps1                        güncelleme / yayın

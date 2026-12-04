@@ -297,7 +297,7 @@ internal static class PaymentPlanExcelReader
     private static string Summarize(List<PaymentPlanExcelError> errors)
         => string.Join(" | ", errors.Take(5).Select(e => e.ToString()));
 
-    private static SpreadsheetDocument OpenDocument(Stream content)
+    internal static SpreadsheetDocument OpenDocument(Stream content)
     {
         try
         {
@@ -315,7 +315,7 @@ internal static class PaymentPlanExcelReader
         }
     }
 
-    private static WorksheetPart ResolveFirstWorksheet(WorkbookPart workbookPart)
+    internal static WorksheetPart ResolveFirstWorksheet(WorkbookPart workbookPart)
     {
         List<Sheet> sheets = workbookPart.Workbook?.Sheets?.Elements<Sheet>().ToList() ?? [];
         if (sheets.Count == 0)
@@ -343,5 +343,5 @@ internal static class PaymentPlanExcelReader
         return new Field(code, index, null, type, format, required);
     }
 
-    private static PaymentPlanValidationException Fail(string code, string message) => new(message, code);
+    internal static PaymentPlanValidationException Fail(string code, string message) => new(message, code);
 }

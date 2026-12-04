@@ -28,6 +28,14 @@ internal sealed class TestExcel
 
     public static TestExcel FromSample() => new(PaymentPlanScriptSampleExcel.Build());
 
+    public static TestExcel FromKmhSample() => new(PaymentPlanScript.Services.Kmh.KmhRateSampleExcel.Build());
+
+    public TestExcel HideRow(int rowIndex)
+    {
+        _sheetData.Elements<Row>().First(r => r.RowIndex?.Value == rowIndex).Hidden = true;
+        return this;
+    }
+
     public TestExcel Clear(string reference)
     {
         FindCell(reference)?.Remove();
@@ -81,6 +89,9 @@ internal sealed class TestExcel
 
     public static PaymentPlanUpload Upload(byte[] bytes, string fileName = "plan.xlsx")
         => new(fileName, bytes.Length, () => new MemoryStream(bytes, writable: false));
+
+    public static PaymentPlanScript.Services.Kmh.KmhRateScriptService KmhService()
+        => new(Options.Create(new PaymentPlanScriptOptions()));
 
     public static PaymentPlanScriptService Service(int maxFileSizeMb = 10)
         => new(Options.Create(new PaymentPlanScriptOptions { MaxFileSizeMb = maxFileSizeMb }));

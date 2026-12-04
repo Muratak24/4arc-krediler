@@ -1,0 +1,10 @@
+@model string
+@* Ekranın üstündeki sekmeler. Model etkin sekmenin adıdır: "krediler" ya da "yts". *@
+<ul class="nav nav-tabs script-tabs">
+    <li class="nav-item">
+        <a class="nav-link @(Model == "krediler" ? "active" : "")" aria-current="@(Model == "krediler" ? "page" : null)" asp-page="/Index">Krediler</a>
+    </li>
+    <li class="nav-item">
+        <a class="nav-link @(Model == "yts" ? "active" : "")" aria-current="@(Model == "yts" ? "page" : null)" asp-page="/Yts">YTS</a>
+    </li>
+</ul>

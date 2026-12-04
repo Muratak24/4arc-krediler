@@ -14,6 +14,7 @@
 
   <ItemGroup>
     <EmbeddedResource Include="Templates\payment-plan-script.sql.tpl" LogicalName="PaymentPlanScript.Templates.payment-plan-script.sql.tpl" />
+    <EmbeddedResource Include="Templates\kmh-interest-rate-script.sql.tpl" LogicalName="PaymentPlanScript.Templates.kmh-interest-rate-script.sql.tpl" />
   </ItemGroup>
 
   <ItemGroup>

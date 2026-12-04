@@ -1,6 +1,7 @@
 using Microsoft.AspNetCore.Authentication.Negotiate;
 using Microsoft.AspNetCore.Http.Features;
 using PaymentPlanScript.Services;
+using PaymentPlanScript.Services.Kmh;
 
 WebApplicationBuilder builder = WebApplication.CreateBuilder(args);
 
@@ -16,6 +17,7 @@ builder.WebHost.ConfigureKestrel(options => options.Limits.MaxRequestBodySize = 
 
 builder.Services.AddSingleton(TimeProvider.System);
 builder.Services.AddSingleton<PaymentPlanScriptService>();
+builder.Services.AddSingleton<KmhRateScriptService>();
 builder.Services.AddRazorPages();
 
 WebApplication app = builder.Build();

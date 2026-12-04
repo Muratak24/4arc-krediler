@@ -15,9 +15,9 @@ public static class PaymentPlanScriptSampleExcel
     private const int HeaderRow = 6;
     private const int PromptLastRow = 500;
 
-    private const uint HeaderStyle = 1;
+    internal const uint HeaderStyle = 1;
     private const uint AmountStyle = 2;
-    private const uint RequiredStyle = 3;
+    internal const uint RequiredStyle = 3;
 
     private sealed record SampleColumn(string Header, double Width, uint Style, string Rule);
 
@@ -247,7 +247,7 @@ public static class PaymentPlanScriptSampleExcel
         { WorkbookViewId = 0 });
     }
 
-    private static Stylesheet BuildStylesheet()
+    internal static Stylesheet BuildStylesheet()
     {
         return new Stylesheet(
             new Fonts(
@@ -281,7 +281,7 @@ public static class PaymentPlanScriptSampleExcel
         };
     }
 
-    private static Cell TextCell(string reference, string text, uint style)
+    internal static Cell TextCell(string reference, string text, uint style)
     {
         Cell cell = new Cell(new InlineString(new Text(text) { Space = SpaceProcessingModeValues.Preserve }))
         {
@@ -296,7 +296,7 @@ public static class PaymentPlanScriptSampleExcel
         return cell;
     }
 
-    private static Cell NumberCell(string reference, string value, uint style)
+    internal static Cell NumberCell(string reference, string value, uint style)
     {
         Cell cell = new Cell(new CellValue(value)) { CellReference = reference, DataType = CellValues.Number };
         if (style != 0)
